@@ -2,11 +2,19 @@ import Foundation
 
 /// 账本库能打开的结构版本，和安卓 Room `AppDatabase.VERSION` 对齐。
 public enum LedgerSchema {
-    public static let version = 4
+    public static let version = 5
     public static let databaseName = "cognibal.db"
 
-    /// Room schema 4 的 identity hash。安卓打开 iOS 新建的库时靠它核对。
+    /// Room schema 4 的 identity hash。只用于识别升级前的旧库。
     public static let identityHashV4 = "0cc68dfad0b1054abf4c5c1e56a11b86"
+
+    /// Room schema 5 的 identity hash。新库和升到第 5 版的库都写这一份。
+    public static let identityHash = "80ad9f32cb10a7398709cbb091b6ab71"
+
+    /// 第五版记下换算后的货币。主键不是自增，一行 id 固定为 1。
+    public static let ledgerStateStatement = """
+    CREATE TABLE IF NOT EXISTS `ledger_state` (`id` INTEGER NOT NULL, `currency` TEXT NOT NULL, PRIMARY KEY(`id`))
+    """
 
     static func version4Statements() throws -> [String] {
         try statements(resource: "room-v4")

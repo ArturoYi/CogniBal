@@ -4,10 +4,14 @@ import GRDB
 import XCTest
 
 final class SchemaTests: XCTestCase {
-    func testFreshDatabaseMatchesRoomVersion4() throws {
+    func testFreshDatabaseMatchesRoomVersion5() throws {
         let database = try LedgerDatabase.openInMemory()
-        XCTAssertEqual(try database.schemaVersion(), 4)
-        XCTAssertEqual(try database.identityHash(), LedgerSchema.identityHashV4)
+        XCTAssertEqual(try database.schemaVersion(), 5)
+        XCTAssertEqual(try database.identityHash(), LedgerSchema.identityHash)
+        let ledgerState = try database.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'ledger_state'") ?? 0
+        }
+        XCTAssertEqual(ledgerState, 1)
         let indexes = try database.read { db in
             try String.fetchAll(
                 db,
@@ -50,7 +54,8 @@ final class SchemaTests: XCTestCase {
         )
         try insertSample(at: url)
         let database = try LedgerDatabase.open(at: url)
-        XCTAssertEqual(try database.schemaVersion(), 4)
+        XCTAssertEqual(try database.schemaVersion(), 5)
+        XCTAssertEqual(try database.identityHash(), LedgerSchema.identityHash)
         let amount = try database.read { db in
             try Int64.fetchOne(db, sql: "SELECT amount FROM bill WHERE id = 1")
         }
@@ -72,7 +77,11 @@ final class SchemaTests: XCTestCase {
             try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM account") ?? -1
         }
         XCTAssertEqual(count, 0)
-        XCTAssertEqual(try database.schemaVersion(), 4)
+        XCTAssertEqual(try database.schemaVersion(), 5)
+        let ledgerState = try database.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sqlite_master WHERE name = 'ledger_state'") ?? 0
+        }
+        XCTAssertEqual(ledgerState, 1)
     }
 
     func testMigratesRoomVersion1() throws {
@@ -102,8 +111,8 @@ final class SchemaTests: XCTestCase {
             }
         }
         let database = try LedgerDatabase.open(at: url)
-        XCTAssertEqual(try database.schemaVersion(), 4)
-        XCTAssertEqual(try database.identityHash(), LedgerSchema.identityHashV4)
+        XCTAssertEqual(try database.schemaVersion(), 5)
+        XCTAssertEqual(try database.identityHash(), LedgerSchema.identityHash)
         let defaults = try database.read { db in
             try Int64.fetchAll(db, sql: "SELECT id FROM account WHERE is_default = 1 ORDER BY id")
         }
@@ -130,11 +139,11 @@ final class SchemaTests: XCTestCase {
     func testRejectsNewerSchema() throws {
         let url = try makeRoomFile(
             statements: try LedgerSchema.version4Statements(),
-            userVersion: 5,
+            userVersion: 6,
             hash: LedgerSchema.identityHashV4
         )
         XCTAssertThrowsError(try LedgerDatabase.open(at: url)) { error in
-            XCTAssertEqual(error as? LedgerStoreError, .newerSchema(found: 5))
+            XCTAssertEqual(error as? LedgerStoreError, .newerSchema(found: 6))
         }
     }
 

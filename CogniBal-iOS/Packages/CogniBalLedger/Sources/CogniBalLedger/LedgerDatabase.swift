@@ -45,6 +45,10 @@ public final class LedgerDatabase {
             return try queue.read(body)
         } catch let error as LedgerStoreError {
             throw error
+        } catch let error as LedgerRejection {
+            throw error
+        } catch let error as LedgerBackupError {
+            throw error
         } catch {
             throw LedgerStoreError.io(error.localizedDescription)
         }
@@ -54,6 +58,10 @@ public final class LedgerDatabase {
         do {
             return try queue.write(body)
         } catch let error as LedgerStoreError {
+            throw error
+        } catch let error as LedgerRejection {
+            throw error
+        } catch let error as LedgerBackupError {
             throw error
         } catch {
             throw LedgerStoreError.io(error.localizedDescription)

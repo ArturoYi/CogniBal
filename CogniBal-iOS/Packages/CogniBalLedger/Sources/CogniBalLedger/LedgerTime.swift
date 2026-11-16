@@ -120,6 +120,27 @@ public struct LedgerTimestamp: Equatable, Sendable {
             millisecond: millisecond
         )
     }
+
+    /// 在墙上时钟上加毫秒，不带时区。和安卓 `LocalDateTime.plusNanos` 一样。
+    public func adding(milliseconds delta: Int) -> LedgerTimestamp {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        calendar.locale = Locale(identifier: "en_US_POSIX")
+        let components = DateComponents(
+            calendar: calendar,
+            timeZone: calendar.timeZone,
+            year: year,
+            month: month,
+            day: day,
+            hour: hour,
+            minute: minute,
+            second: second,
+            nanosecond: millisecond * 1_000_000
+        )
+        let date = calendar.date(from: components) ?? Date(timeIntervalSince1970: 0)
+        let next = calendar.date(byAdding: .nanosecond, value: delta * 1_000_000, to: date) ?? date
+        return LedgerTimestamp.now(timeZone: calendar.timeZone, date: next)
+    }
 }
 
 public enum LedgerTimeError: Error, Equatable, Sendable {

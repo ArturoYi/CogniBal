@@ -21,10 +21,3 @@ extension EnvironmentValues {
         set { self[WindowTierKey.self] = newValue }
     }
 }
-
-enum HomeTab: String, Hashable, CaseIterable, Identifiable {
-    case bill
-    case settings
-
-    var id: String { rawValue }
-}

@@ -15,7 +15,7 @@ enum LedgerMigrator {
             if try tableExists(db, "account") {
                 throw LedgerStoreError.unversioned
             }
-            try installVersion4(db)
+            try installCurrent(db)
             return
         }
         if version < 1 {
@@ -41,10 +41,11 @@ enum LedgerMigrator {
         )
     }
 
-    private static func installVersion4(_ db: Database) throws {
+    private static func installCurrent(_ db: Database) throws {
         for statement in try LedgerSchema.version4Statements() {
             try db.execute(sql: statement)
         }
+        try db.execute(sql: LedgerSchema.ledgerStateStatement)
         try setUserVersion(db, LedgerSchema.version)
         try writeIdentityHash(db)
     }
@@ -81,6 +82,10 @@ enum LedgerMigrator {
             try db.execute(sql: "ALTER TABLE `budget` ADD COLUMN `cycleDay` INTEGER")
             current = 4
         }
+        if current == 4 {
+            try db.execute(sql: LedgerSchema.ledgerStateStatement)
+            current = 5
+        }
         if current != LedgerSchema.version {
             throw LedgerStoreError.incomplete
         }
@@ -90,7 +95,7 @@ enum LedgerMigrator {
     }
 
     private static func requireCurrentTables(_ db: Database) throws {
-        for name in ["account", "category", "bill", "budget"] {
+        for name in ["account", "category", "bill", "budget", "ledger_state"] {
             guard try tableExists(db, name) else {
                 throw LedgerStoreError.incomplete
             }
@@ -113,7 +118,7 @@ enum LedgerMigrator {
         )
         try db.execute(
             sql: "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, ?)",
-            arguments: [LedgerSchema.identityHashV4]
+            arguments: [LedgerSchema.identityHash]
         )
     }
 

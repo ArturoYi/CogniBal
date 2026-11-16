@@ -16,8 +16,16 @@ let package = Package(
     ],
     targets: [
         .target(
+            name: "CogniBalDeflate",
+            publicHeadersPath: "include",
+            linkerSettings: [
+                .linkedLibrary("z"),
+            ]
+        ),
+        .target(
             name: "CogniBalLedger",
             dependencies: [
+                "CogniBalDeflate",
                 .product(name: "GRDB", package: "GRDB.swift"),
             ],
             resources: [

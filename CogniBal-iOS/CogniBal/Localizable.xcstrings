@@ -1,7 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld" : {
+
+    },
+    "%lld 笔" : {
+
+    },
+    "0.00" : {
+
+    },
+    "6 个月" : {
+
+    },
+    "12 个月" : {
+
+    },
     "About CogniBal" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34,6 +50,7 @@
       }
     },
     "Account" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -50,6 +67,7 @@
       }
     },
     "Account details sit beside the ledger on a wide display." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -66,6 +84,7 @@
       }
     },
     "Add a bill" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -98,6 +117,7 @@
       }
     },
     "Assets" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -114,6 +134,7 @@
       }
     },
     "Backup and migration" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -130,6 +151,7 @@
       }
     },
     "Black and white" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -146,6 +168,7 @@
       }
     },
     "Budget" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -162,6 +185,7 @@
       }
     },
     "Cancel" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -178,6 +202,7 @@
       }
     },
     "Choose a setting" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -197,6 +222,7 @@
 
     },
     "CogniBal keeps the ledger on this device." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -212,7 +238,14 @@
         }
       }
     },
+    "CogniBal 把账本保存在这台设备上。请先阅读下面三份文本，同意后才会建立账本。" : {
+
+    },
+    "CogniBal 把账本留在这台设备上。" : {
+
+    },
     "Couldn't open the ledger" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -229,6 +262,7 @@
       }
     },
     "Cream sage" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -245,6 +279,7 @@
       }
     },
     "Dark" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -261,6 +296,7 @@
       }
     },
     "Expense" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -277,6 +313,7 @@
       }
     },
     "Income" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -293,6 +330,7 @@
       }
     },
     "Ledger" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -309,6 +347,7 @@
       }
     },
     "Ledger tools" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -325,6 +364,7 @@
       }
     },
     "Light" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -341,6 +381,7 @@
       }
     },
     "Lime and cyan" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -357,6 +398,7 @@
       }
     },
     "Match system" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -373,6 +415,7 @@
       }
     },
     "More" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -389,6 +432,7 @@
       }
     },
     "New bills show up here." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -405,6 +449,7 @@
       }
     },
     "No bills yet" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -421,6 +466,7 @@
       }
     },
     "Nothing here yet." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -437,6 +483,7 @@
       }
     },
     "OK" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -453,6 +500,7 @@
       }
     },
     "Orange and teal" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -469,6 +517,7 @@
       }
     },
     "Overview" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -485,6 +534,7 @@
       }
     },
     "Preferences" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -501,6 +551,7 @@
       }
     },
     "Purple and pink" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -517,6 +568,7 @@
       }
     },
     "Reports" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -533,6 +585,7 @@
       }
     },
     "Saving starts once bill entry is connected." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -549,6 +602,7 @@
       }
     },
     "Security and privacy" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -565,6 +619,7 @@
       }
     },
     "Settings" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -581,6 +636,7 @@
       }
     },
     "Statistics" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -597,6 +653,7 @@
       }
     },
     "Support" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -613,6 +670,7 @@
       }
     },
     "The ledger file couldn't be read." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -645,6 +703,7 @@
       }
     },
     "This ledger file has no schema version." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -661,6 +720,7 @@
       }
     },
     "This ledger is missing tables." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -677,6 +737,7 @@
       }
     },
     "This ledger was written by a newer version of CogniBal." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -693,6 +754,7 @@
       }
     },
     "Transfer" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -709,6 +771,7 @@
       }
     },
     "Version" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -723,6 +786,364 @@
           }
         }
       }
+    },
+    "仍然记下" : {
+
+    },
+    "从 %@ 换成 %@。1 个旧货币主单位等于多少个新货币。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "从 %1$@ 换成 %2$@。1 个旧货币主单位等于多少个新货币。"
+          }
+        }
+      }
+    },
+    "从文件恢复" : {
+
+    },
+    "保存" : {
+
+    },
+    "修改" : {
+
+    },
+    "修改账单" : {
+
+    },
+    "偏好" : {
+
+    },
+    "停用" : {
+
+    },
+    "停用后不能记新账，历史账单还在。" : {
+
+    },
+    "全部" : {
+
+    },
+    "全部账单" : {
+
+    },
+    "关于 CogniBal" : {
+
+    },
+    "内容已隐藏" : {
+
+    },
+    "再试一次" : {
+
+    },
+    "最近交易" : {
+
+    },
+    "净资产" : {
+
+    },
+    "分享备份" : {
+
+    },
+    "分类" : {
+
+    },
+    "删除" : {
+
+    },
+    "删除后会把金额退回账户。转账的两条会一起删。" : {
+
+    },
+    "删除账户" : {
+
+    },
+    "删除这个账户？" : {
+
+    },
+    "删除这笔账？" : {
+
+    },
+    "协议" : {
+
+    },
+    "反馈" : {
+
+    },
+    "取消" : {
+
+    },
+    "可用" : {
+
+    },
+    "同意并继续" : {
+
+    },
+    "名称" : {
+
+    },
+    "启用" : {
+
+    },
+    "周" : {
+
+    },
+    "周期" : {
+
+    },
+    "填写汇率" : {
+
+    },
+    "备份" : {
+
+    },
+    "备份到这台设备" : {
+
+    },
+    "备份是加密压缩包，和安卓导出的文件可以互相恢复。恢复会替换当前账户、分类、账单和预算。" : {
+
+    },
+    "备注" : {
+
+    },
+    "外观" : {
+
+    },
+    "好" : {
+
+    },
+    "季" : {
+
+    },
+    "安全与隐私" : {
+
+    },
+    "导出备份" : {
+
+    },
+    "已记录 %lld 天" : {
+
+    },
+    "年" : {
+
+    },
+    "开始之前" : {
+
+    },
+    "开始换算" : {
+
+    },
+    "当前周期" : {
+
+    },
+    "总览" : {
+
+    },
+    "总资产" : {
+
+    },
+    "总预算" : {
+
+    },
+    "恢复" : {
+
+    },
+    "恢复本机最新备份" : {
+
+    },
+    "找不到这笔账。" : {
+
+    },
+    "报表" : {
+
+    },
+    "接近预算时通知" : {
+
+    },
+    "提示" : {
+
+    },
+    "支出" : {
+
+    },
+    "支持" : {
+
+    },
+    "收入" : {
+
+    },
+    "新建" : {
+
+    },
+    "新建分类" : {
+
+    },
+    "新建账户" : {
+
+    },
+    "新建预算" : {
+
+    },
+    "时间" : {
+
+    },
+    "显示金额" : {
+
+    },
+    "暂不使用" : {
+
+    },
+    "更多" : {
+
+    },
+    "更换货币时，账单、账户余额和预算会按同一个汇率换算。" : {
+
+    },
+    "更早的预算" : {
+
+    },
+    "月" : {
+
+    },
+    "期初余额" : {
+
+    },
+    "正在换算账单" : {
+
+    },
+    "汇率" : {
+
+    },
+    "添加" : {
+
+    },
+    "版本" : {
+
+    },
+    "用户协议" : {
+
+    },
+    "用这份备份恢复？" : {
+
+    },
+    "离开后用深色盖住界面，回到前台自动揭开。" : {
+
+    },
+    "管理" : {
+
+    },
+    "类型" : {
+
+    },
+    "统计" : {
+
+    },
+    "继续会替换当前账本。文件读不出来时，现有账本不会改动。" : {
+
+    },
+    "编辑账户" : {
+
+    },
+    "编辑预算" : {
+
+    },
+    "范围" : {
+
+    },
+    "覆盖原来的账单？" : {
+
+    },
+    "记一笔" : {
+
+    },
+    "记账" : {
+
+    },
+    "设置" : {
+
+    },
+    "账单" : {
+
+    },
+    "账户" : {
+
+    },
+    "账本" : {
+
+    },
+    "账本没有打开" : {
+
+    },
+    "货币" : {
+
+    },
+    "资产" : {
+
+    },
+    "跨度" : {
+
+    },
+    "转入" : {
+
+    },
+    "转出" : {
+
+    },
+    "转账" : {
+
+    },
+    "软件许可" : {
+
+    },
+    "返回" : {
+
+    },
+    "返回修改" : {
+
+    },
+    "这一天没有收支。" : {
+
+    },
+    "这个周期还没有预算" : {
+
+    },
+    "这笔支出会超出预算" : {
+
+    },
+    "这里还没有账户。" : {
+
+    },
+    "退到后台时隐藏内容" : {
+
+    },
+    "选择一项设置" : {
+
+    },
+    "选择分类" : {
+
+    },
+    "选择账户" : {
+
+    },
+    "金额" : {
+
+    },
+    "隐私协议" : {
+
+    },
+    "隐藏金额" : {
+
+    },
+    "预算" : {
+
+    },
+    "预警线 %lld%%" : {
+
+    },
+    "首页" : {
+
+    },
+    "首页显示预算" : {
+
     }
   },
   "version" : "1.0"

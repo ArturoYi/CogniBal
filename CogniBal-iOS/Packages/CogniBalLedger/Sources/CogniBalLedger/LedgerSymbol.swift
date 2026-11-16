@@ -38,7 +38,27 @@ public enum LedgerSymbol {
         case "payments": "banknote"
         case "emoji_events": "trophy"
         case "savings": "dollarsign.circle"
+        case "child_care": "figure.and.child.holdinghands"
+        case "elderly": "figure.walk"
+        case "coffee": "cup.and.saucer"
+        case "shopping_cart": "cart"
+        case "directions_car": "car"
+        case "flight": "airplane"
+        case "smartphone": "iphone"
+        case "favorite": "heart.fill"
+        case "fitness_center": "dumbbell"
+        case "volunteer_activism": "heart"
+        case "work": "briefcase"
+        case "redeem": "gift"
         default: "square.grid.2x2"
         }
     }
+
+    public static let categoryIconKeys = [
+        "restaurant", "coffee", "shopping_bag", "shopping_cart", "home", "directions_bus",
+        "directions_car", "flight", "movie", "medical_services", "school", "groups",
+        "chat", "pets", "credit_card", "account_balance_wallet", "account_balance",
+        "child_care", "elderly", "payments", "emoji_events", "work", "volunteer_activism",
+        "redeem", "smartphone", "favorite", "more_horiz",
+    ]
 }
