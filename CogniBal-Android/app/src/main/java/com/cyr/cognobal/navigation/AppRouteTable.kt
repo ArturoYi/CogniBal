@@ -3,7 +3,12 @@ package com.cyr.cognobal.navigation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -47,7 +52,7 @@ internal fun EntryProviderScope<NavKey>.appRoutes(navigator: AppNavigator) {
         BillHistoryRoute(
             accountId = key.accountId,
             onBack = dropUnlessResumed(block = navigator::back),
-            onOpenBill = { billId -> navigator.navigate(BillDetail(billId)) },
+            onOpenBill = whenResumed { billId -> navigator.navigate(BillDetail(billId)) },
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -151,7 +156,7 @@ internal fun EntryProviderScope<NavKey>.appRoutes(navigator: AppNavigator) {
     ) {
         OverviewRoute(
             onBack = dropUnlessResumed(block = navigator::back),
-            onOpenBill = { billId -> navigator.navigate(BillDetail(billId)) },
+            onOpenBill = whenResumed { billId -> navigator.navigate(BillDetail(billId)) },
         )
     }
     entry<Reports>(
@@ -167,5 +172,19 @@ internal fun EntryProviderScope<NavKey>.appRoutes(navigator: AppNavigator) {
         BudgetRoute(
             onBack = dropUnlessResumed(block = navigator::back),
         )
+    }
+}
+
+/**
+ * 页面还在滑的时候，上一页最多处于 STARTED。这时点到账单行就丢掉，避免侧滑松手又把同一笔账单推回来。
+ */
+@Composable
+private fun <T> whenResumed(block: (T) -> Unit): (T) -> Unit {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val current by rememberUpdatedState(block)
+    return { value ->
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            current(value)
+        }
     }
 }

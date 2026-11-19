@@ -9,6 +9,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,8 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.scene.SceneState
 import com.cyr.cognobal.navigation.AddExpense
 import com.cyr.cognobal.navigation.AppNavHost
+import com.cyr.cognobal.navigation.AppNavigator
 import com.cyr.cognobal.navigation.HomeTab
 import com.cyr.cognobal.navigation.PageSlideDurationMillis
 import com.cyr.cognobal.navigation.rememberAppNavigator
@@ -26,6 +30,7 @@ import com.cyr.cognobal.navigation.showsHomeTab
 import com.cyr.cognobal.ui.background.PageBackgroundHost
 import com.cyr.cognobal.ui.insets.StatusBarProtection
 import com.cyr.cognobal.ui.preview.FormFactorPreviews
+import com.cyr.cognobal.ui.privacy.AmountVisibilityState
 import com.cyr.cognobal.ui.privacy.LocalAmountVisibility
 import com.cyr.cognobal.ui.privacy.rememberAmountVisibilityState
 import com.cyr.cognobal.ui.scaffold.CogniBalScaffoldInfo
@@ -41,9 +46,6 @@ fun IndexScreen(
     onBillOpened: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
-    val navigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(windowAdaptiveInfo)
-    val placement = navigationSuiteType.indexNavigationPlacement()
     val navigationVisibleState = rememberSaveable { mutableStateOf(true) }
     val amountVisibility = rememberAmountVisibilityState()
     val navigator = rememberAppNavigator(shortcutTypeCode)
@@ -59,6 +61,28 @@ fun IndexScreen(
         navigator.showBill()
         onBillOpened(token)
     }
+    // 底栏叠放要等页面滑完再改。这件事如果和场景算在同一次组合里，滑动结束时会重算场景，
+    // 预测返回的交接被掐断，上一页闪过之后详情页又盖回来。
+    IndexChrome(
+        navigator = navigator,
+        sceneState = sceneState,
+        navigationVisibleState = navigationVisibleState,
+        amountVisibility = amountVisibility,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun IndexChrome(
+    navigator: AppNavigator,
+    sceneState: SceneState<NavKey>,
+    navigationVisibleState: MutableState<Boolean>,
+    amountVisibility: AmountVisibilityState,
+    modifier: Modifier = Modifier,
+) {
+    val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
+    val navigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(windowAdaptiveInfo)
+    val placement = navigationSuiteType.indexNavigationPlacement()
     val navigationWanted = navigationVisibleState.value && sceneState.currentScene.showsHomeTab()
     val showBottomBar = placement != IndexNavigationPlacement.Side && navigationVisibleState.value
     var sideRailReserved by rememberSaveable {

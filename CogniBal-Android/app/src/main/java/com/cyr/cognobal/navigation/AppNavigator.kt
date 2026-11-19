@@ -1,5 +1,6 @@
 package com.cyr.cognobal.navigation
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ internal class AppNavigator(
     val settingsStack: NavBackStack<NavKey>,
     private val homeTabState: MutableState<HomeTab>,
 ) {
+    private var blockNavigationUntil = 0L
     var homeTab: HomeTab
         get() = homeTabState.value
         private set(value) {
@@ -64,6 +66,8 @@ internal class AppNavigator(
     }
 
     fun navigate(key: NavKey) {
+        // 侧滑松手后，列表往往已经 RESUMED，手指抬起会点中底下的账单行，把刚关掉的详情又打开。
+        if (SystemClock.uptimeMillis() < blockNavigationUntil) return
         when (key) {
             Statistics -> {
                 homeTab = HomeTab.Statistics
@@ -98,10 +102,14 @@ internal class AppNavigator(
     fun back() {
         val stack = activeStack
         if (stack.size > 1) {
+            blockNavigationUntil = SystemClock.uptimeMillis() + StrayNavigationBlockMillis
             stack.removeLastOrNull()
         }
     }
 }
+
+/** 返回后这一小段时间里，丢掉紧接着的导航。盖过页面滑完、点击才送到的那一下。 */
+private const val StrayNavigationBlockMillis = 500L
 
 @Composable
 internal fun rememberAppNavigator(initialEntryTypeCode: Int? = null): AppNavigator {
