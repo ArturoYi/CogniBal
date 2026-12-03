@@ -4,8 +4,6 @@ import UniformTypeIdentifiers
 
 struct SettingsList: View {
     @EnvironmentObject private var model: AppModel
-    var onOpenStatistics: () -> Void = {}
-    var onOpenAssets: () -> Void = {}
 
     private var days: Int {
         guard let earliest = model.snapshot.earliestCreateTime,
@@ -24,44 +22,35 @@ struct SettingsList: View {
         List {
             Section {
                 GlassPanel(padding: 16) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("已记录 \(days) 天")
-                                .font(.headline)
-                            Text("\(model.snapshot.entryCount) 笔")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        NavigationLink(value: SettingsRoute.backup) {
-                            Image(systemName: "externaldrive")
-                                .frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel("备份")
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("已记录 \(days) 天")
+                            .font(.headline)
+                        Spacer(minLength: 8)
+                        Text("\(model.snapshot.entryCount) 笔")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                 .listRowBackground(Color.clear)
             }
             Section("账本") {
-                Button(action: onOpenStatistics) { Label("统计", systemImage: "chart.bar") }
-                NavigationLink(value: SettingsRoute.reports) { Label("报表", systemImage: "chart.line.uptrend.xyaxis") }
                 NavigationLink(value: SettingsRoute.overview) { Label("总览", systemImage: "calendar") }
                 NavigationLink(value: SettingsRoute.budget) { Label("预算", systemImage: "target") }
-                Button(action: onOpenAssets) { Label("资产", systemImage: "wallet.pass") }
+                NavigationLink(value: SettingsRoute.reports) { Label("报表", systemImage: "chart.line.uptrend.xyaxis") }
             }
             Section("偏好") {
-                NavigationLink(value: SettingsRoute.backup) { Label("备份", systemImage: "externaldrive") }
-                NavigationLink(value: SettingsRoute.security) { Label("安全与隐私", systemImage: "lock") }
                 NavigationLink(value: SettingsRoute.appearance) { Label("外观", systemImage: "paintpalette") }
+                NavigationLink(value: SettingsRoute.backup) { Label("备份", systemImage: "externaldrive") }
                 NavigationLink(value: SettingsRoute.more) { Label("更多", systemImage: "ellipsis.circle") }
+                NavigationLink(value: SettingsRoute.security) { Label("安全与隐私", systemImage: "lock") }
             }
             Section("支持") {
                 feedbackLink
                 NavigationLink(value: SettingsRoute.about) { Label("关于 CogniBal", systemImage: "info.circle") }
             }
         }
-        .navigationTitle("设置")
+        .ledgerRootTitle("设置")
         .scrollContentBackground(.hidden)
         .background(LedgerBackdrop())
     }
@@ -93,8 +82,8 @@ struct SettingsPage: View {
 
 struct BackupSettingsView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var exporting = false
     @State private var importing = false
+    @State private var chooseRestore = false
     @State private var confirmImport = false
     @State private var pending: Data?
     @State private var shareURL: URL?
@@ -104,19 +93,20 @@ struct BackupSettingsView: View {
             Section {
                 Button("备份到这台设备") { saveLocal() }
                 Button("导出备份") { exportShare() }
-                Button("从文件恢复") { importing = true }
-                if FileManager.default.fileExists(atPath: localURL.path) {
-                    Button("恢复本机最新备份") {
-                        pending = try? Data(contentsOf: localURL)
-                        confirmImport = pending != nil
-                    }
-                }
+                Button("恢复") { beginRestore() }
             } footer: {
                 Text("备份是加密压缩包，和安卓导出的文件可以互相恢复。恢复会替换当前账户、分类、账单和预算。")
             }
         }
         .navigationTitle("备份")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("从哪里恢复？", isPresented: $chooseRestore, titleVisibility: .visible) {
+            Button("本机最新备份") { restoreLocal() }
+            Button("从文件") { importing = true }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("恢复会替换当前账户、分类、账单和预算。")
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip, .json]) { result in
             guard case .success(let url) = result else { return }
             let accessed = url.startAccessingSecurityScopedResource()
@@ -125,7 +115,7 @@ struct BackupSettingsView: View {
             confirmImport = pending != nil
             if pending == nil { model.notice = "这份备份无法读取，账本没有改动。" }
         }
-        .confirmationDialog("用这份备份恢复？", isPresented: $confirmImport, titleVisibility: .visible) {
+        .alert("用这份备份恢复？", isPresented: $confirmImport) {
             Button("恢复", role: .destructive) { restore() }
             Button("取消", role: .cancel) { pending = nil }
         } message: {
@@ -149,6 +139,20 @@ struct BackupSettingsView: View {
         let folder = base.appendingPathComponent("CogniBal", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appendingPathComponent("cognibal-ledger.zip")
+    }
+
+    private func beginRestore() {
+        if FileManager.default.fileExists(atPath: localURL.path) {
+            chooseRestore = true
+        } else {
+            importing = true
+        }
+    }
+
+    private func restoreLocal() {
+        pending = try? Data(contentsOf: localURL)
+        confirmImport = pending != nil
+        if pending == nil { model.notice = "这份备份无法读取，账本没有改动。" }
     }
 
     private func saveLocal() {

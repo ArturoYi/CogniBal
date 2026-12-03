@@ -8,16 +8,9 @@ extension Color {
 }
 
 extension View {
-    @ViewBuilder
+    /// 不透明抬升卡片。浅色里玻璃材质会透出分组背景，卡片和页面会糊成一片。
     func ledgerGlass(cornerRadius: CGFloat = 24, interactive: Bool = false) -> some View {
-        if #available(iOS 26.0, *) {
-            self.glassEffect(
-                interactive ? .regular.interactive() : .regular,
-                in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            )
-        } else {
-            self.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        }
+        modifier(LedgerCardModifier(cornerRadius: cornerRadius, emphasized: interactive))
     }
 
     @ViewBuilder
@@ -26,6 +19,19 @@ extension View {
             self.buttonStyle(.glassProminent)
         } else {
             self.buttonStyle(.borderedProminent)
+        }
+    }
+
+    /// Tab 根页：大标题和右侧按钮同一行，不再在导航栏下方另占一行。
+    @ViewBuilder
+    func ledgerRootTitle(_ title: String) -> some View {
+        if #available(iOS 17.0, *) {
+            self.navigationTitle(title)
+                .toolbarTitleDisplayMode(.inlineLarge)
+        } else {
+            self.navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarRole(.editor)
         }
     }
 }
@@ -38,14 +44,54 @@ struct LedgerBackdrop: View {
         let ink = model.preferences.accent.ink(for: colorScheme)
         ZStack {
             Color(.systemGroupedBackground)
-            RadialGradient(
-                colors: [ink.primary.opacity(colorScheme == .dark ? 0.22 : 0.14), .clear],
-                center: .top,
-                startRadius: 16,
-                endRadius: 420
-            )
+            if colorScheme == .light {
+                ink.primary.opacity(0.08)
+            } else {
+                RadialGradient(
+                    colors: [ink.primary.opacity(0.22), .clear],
+                    center: .top,
+                    startRadius: 16,
+                    endRadius: 420
+                )
+            }
         }
         .ignoresSafeArea()
+    }
+}
+
+private struct LedgerCardModifier: ViewModifier {
+    var cornerRadius: CGFloat
+    var emphasized: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var model: AppModel
+
+    func body(content: Content) -> some View {
+        let ink = model.preferences.accent.ink(for: colorScheme)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background {
+                ZStack {
+                    shape.fill(Color(.secondarySystemGroupedBackground))
+                    if emphasized {
+                        shape.fill(ink.primary.opacity(colorScheme == .light ? 0.14 : 0.22))
+                    }
+                }
+            }
+            .overlay {
+                shape.strokeBorder(ink.primary.opacity(borderOpacity), lineWidth: 1)
+            }
+            .compositingGroup()
+            .shadow(color: shadowColor, radius: 6, x: 0, y: 2)
+    }
+
+    private var borderOpacity: Double {
+        if emphasized { return colorScheme == .light ? 0.45 : 0.55 }
+        return colorScheme == .light ? 0.22 : 0.32
+    }
+
+    private var shadowColor: Color {
+        colorScheme == .light ? Color.black.opacity(0.06) : .clear
     }
 }
 

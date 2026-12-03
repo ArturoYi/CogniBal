@@ -19,12 +19,14 @@ enum StatisticsKind: String, CaseIterable, Identifiable {
 
 struct StatisticsView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
     @State private var month = LedgerTimestamp.now()
     @State private var kind: StatisticsKind = .expense
     @State private var openedCategory: Int64?
 
     private var symbol: String { model.preferences.currency.symbol }
     private var currentMonth: LedgerTimestamp { .now() }
+    private var accent: Color { model.preferences.accent.ink(for: colorScheme).primary }
 
     var body: some View {
         let range = LedgerPeriods.monthRange(year: month.year, month: month.month)
@@ -38,13 +40,12 @@ struct StatisticsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                summary(bills)
-                categoryList(bills)
+                breakdown(bills)
             }
             .padding(16)
         }
         .background(LedgerBackdrop())
-        .navigationTitle("统计")
+        .ledgerRootTitle("统计")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink(value: StatsRoute.reports) {
@@ -83,69 +84,156 @@ struct StatisticsView: View {
         }
     }
 
-    private func summary(_ bills: [LedgerBill]) -> some View {
-        let income = bills.filter { $0.type == .income }.reduce(Int64(0)) { $0 + $1.amount }
-        let expense = bills.filter { $0.type == .expense }.reduce(Int64(0)) { $0 + $1.amount }
-        let shown: Int64
-        let overflow: Bool
-        switch kind {
-        case .expense:
-            shown = expense
-            overflow = false
-        case .income:
-            shown = income
-            overflow = false
-        case .all:
-            let balance = LedgerMath.balance(income: income, expense: expense)
-            shown = balance.0
-            overflow = balance.1
-        }
+    private func breakdown(_ bills: [LedgerBill]) -> some View {
+        let rows = shares(bills)
+        let slices = donutSlices(bills, rows: rows)
+        let center = centerCopy(bills)
         return GlassPanel {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(kind == .all ? "结余" : kind.title)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                AmountText(
-                    minor: shown,
-                    symbol: symbol,
-                    hidden: model.amountsHidden,
-                    overflow: overflow,
-                    font: .system(size: 34, weight: .bold, design: .rounded)
+            VStack(alignment: .leading, spacing: 16) {
+                LedgerDonutChart(
+                    slices: slices,
+                    title: center.title,
+                    amount: center.amount,
+                    caption: slices.isEmpty ? emptyTitle : nil
                 )
+                if !slices.isEmpty {
+                    if kind == .all {
+                        sliceLegend(slices)
+                    }
+                    if !rows.isEmpty {
+                        Text("分类")
+                            .font(.subheadline.weight(.semibold))
+                        VStack(spacing: 0) {
+                            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                                categoryRow(row, index: index, count: rows.count)
+                                if index < rows.count - 1 {
+                                    Divider()
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
-    private func categoryList(_ bills: [LedgerBill]) -> some View {
-        let rows = shares(bills)
-        return VStack(alignment: .leading, spacing: 8) {
-            if rows.isEmpty {
-                GlassPanel {
-                    EmptyHint(title: "这个月还没有\(kind.title)", message: "记下账单后会按分类汇总。", systemImage: "chart.pie")
-                }
-            } else {
-                ForEach(rows, id: \.id) { row in
-                    Button {
-                        openedCategory = row.id
-                    } label: {
-                        HStack(spacing: 12) {
-                            IconBadge(
-                                systemName: LedgerSymbol.categorySystemName(for: row.icon),
-                                color: Color(ledger: LedgerColor.resolve(storageKey: row.color))
-                            )
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(row.name).font(.body.weight(.medium))
-                                ProgressView(value: row.share)
-                            }
-                            AmountText(minor: row.amount, symbol: symbol, hidden: model.amountsHidden, font: .body.weight(.semibold))
-                        }
-                        .padding(12)
-                        .ledgerGlass(cornerRadius: 16)
-                    }
-                    .buttonStyle(.plain)
+    private func sliceLegend(_ slices: [LedgerDonutSlice]) -> some View {
+        HStack(spacing: 16) {
+            ForEach(Array(slices.enumerated()), id: \.element.id) { index, slice in
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(accent.opacity(LedgerChartTone.opacity(index: index, count: slices.count)))
+                        .frame(width: 8, height: 8)
+                    Text(slice.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
+            Spacer(minLength: 0)
         }
+    }
+
+    private func categoryRow(
+        _ row: (id: Int64, name: String, icon: String, color: String, amount: Int64, share: Double),
+        index: Int,
+        count: Int
+    ) -> some View {
+        let tone = kind == .all ? 0.82 : LedgerChartTone.opacity(index: index, count: count)
+        return Button {
+            openedCategory = row.id
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                IconBadge(
+                    systemName: LedgerSymbol.categorySystemName(for: row.icon),
+                    color: accent
+                )
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(row.name)
+                            .font(.body.weight(.medium))
+                            .lineLimit(1)
+                        Text(percentText(row.share))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        AmountText(minor: row.amount, symbol: symbol, hidden: model.amountsHidden, font: .body.weight(.semibold))
+                    }
+                    shareBar(row.share, tone: tone)
+                }
+            }
+            .padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func shareBar(_ share: Double, tone: Double) -> some View {
+        Capsule()
+            .fill(accent.opacity(0.12))
+            .frame(height: 8)
+            .overlay(alignment: .leading) {
+                GeometryReader { geo in
+                    Capsule()
+                        .fill(accent.opacity(tone))
+                        .frame(width: max(share > 0 ? 4 : 0, geo.size.width * share))
+                }
+            }
+            .accessibilityHidden(true)
+    }
+
+    private func flowTotals(_ bills: [LedgerBill]) -> (income: Int64, expense: Int64) {
+        let income = bills.filter { $0.type == .income }.reduce(Int64(0)) { $0 + $1.amount }
+        let expense = bills.filter { $0.type == .expense }.reduce(Int64(0)) { $0 + $1.amount }
+        return (income, expense)
+    }
+
+    private func centerCopy(_ bills: [LedgerBill]) -> (title: String, amount: String) {
+        let totals = flowTotals(bills)
+        switch kind {
+        case .expense:
+            return ("支出", LedgerFormat.money(totals.expense, symbol: symbol, hidden: model.amountsHidden))
+        case .income:
+            return ("收入", LedgerFormat.money(totals.income, symbol: symbol, hidden: model.amountsHidden))
+        case .all:
+            let balance = LedgerMath.balance(income: totals.income, expense: totals.expense)
+            return ("结余", LedgerFormat.money(balance.0, symbol: symbol, hidden: model.amountsHidden, overflow: balance.1))
+        }
+    }
+
+    private func donutSlices(
+        _ bills: [LedgerBill],
+        rows: [(id: Int64, name: String, icon: String, color: String, amount: Int64, share: Double)]
+    ) -> [LedgerDonutSlice] {
+        if kind == .all {
+            let totals = flowTotals(bills)
+            let total = totals.income + totals.expense
+            guard total > 0 else { return [] }
+            return [
+                LedgerDonutSlice(id: -1, name: "收入", share: Double(totals.income) / Double(total)),
+                LedgerDonutSlice(id: -2, name: "支出", share: Double(totals.expense) / Double(total))
+            ]
+            .filter { $0.share > 0 }
+            .sorted { lhs, rhs in
+                if lhs.share == rhs.share { return lhs.id < rhs.id }
+                return lhs.share > rhs.share
+            }
+        }
+        return rows.map { LedgerDonutSlice(id: $0.id, name: $0.name, share: $0.share) }
+    }
+
+    private var emptyTitle: String {
+        switch kind {
+        case .expense: "这个月还没有支出"
+        case .income: "这个月还没有收入"
+        case .all: "这个月还没有收支"
+        }
+    }
+
+    private func percentText(_ share: Double) -> String {
+        let value = (share * 100).rounded()
+        if share > 0, value < 1 { return "<1%" }
+        return "\(Int(value))%"
     }
 
     private func billList(_ bills: [LedgerBill]) -> some View {
@@ -203,11 +291,17 @@ extension Int64: @retroactive Identifiable {
 
 struct ReportsView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
     @State private var months = 6
+    @State private var selectedMonth: String?
+
+    private var accent: Color {
+        model.preferences.accent.ink(for: colorScheme).primary
+    }
 
     var body: some View {
         let rows = series(months)
-        let peak = rows.map { max($0.income, $0.expense) }.max() ?? 1
+        let active = activeMonth(rows)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Picker("跨度", selection: $months) {
@@ -216,31 +310,17 @@ struct ReportsView: View {
                 }
                 .pickerStyle(.segmented)
                 GlassPanel {
-                    HStack(alignment: .bottom, spacing: 8) {
-                        ForEach(rows, id: \.key) { row in
-                            VStack(spacing: 4) {
-                                bar(value: row.income, peak: peak, opacity: 0.45)
-                                bar(value: row.expense, peak: peak, opacity: 1)
-                                Text("\(row.month)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                    .frame(height: 180)
+                    LedgerColumnChart(
+                        columns: rows.map {
+                            LedgerColumn(id: $0.key, axis: "\($0.month)", income: $0.income, expense: $0.expense)
+                        },
+                        symbol: model.preferences.currency.symbol,
+                        hidden: model.amountsHidden,
+                        activeID: active,
+                        onSelect: { selectedMonth = $0 }
+                    )
                 }
-                ForEach(rows, id: \.key) { row in
-                    HStack {
-                        Text(row.key).font(.subheadline)
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            AmountText(minor: row.income, symbol: model.preferences.currency.symbol, hidden: model.amountsHidden, font: .caption)
-                            AmountText(minor: -row.expense, symbol: model.preferences.currency.symbol, hidden: model.amountsHidden, font: .caption)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
+                monthTable(rows, active: active)
             }
             .padding(16)
         }
@@ -249,11 +329,62 @@ struct ReportsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func bar(value: Int64, peak: Int64, opacity: Double) -> some View {
-        let ratio = peak > 0 ? CGFloat(value) / CGFloat(peak) : 0
-        return RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(Color.primary.opacity(opacity))
-            .frame(height: max(4, 72 * ratio))
+    private func activeMonth(_ rows: [(key: String, month: Int, income: Int64, expense: Int64)]) -> String? {
+        if let selectedMonth, rows.contains(where: { $0.key == selectedMonth }) {
+            return selectedMonth
+        }
+        return rows.last?.key
+    }
+
+    private func monthTable(
+        _ rows: [(key: String, month: Int, income: Int64, expense: Int64)],
+        active: String?
+    ) -> some View {
+        let listed = Array(rows.reversed())
+        return GlassPanel(padding: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(listed.enumerated()), id: \.element.key) { index, row in
+                    Button {
+                        selectedMonth = row.key
+                    } label: {
+                        HStack(alignment: .center, spacing: 12) {
+                            Text(row.key)
+                                .font(.subheadline.weight(row.key == active ? .semibold : .regular))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .trailing, spacing: 4) {
+                                monthMetric("收入", row.income)
+                                monthMetric("支出", row.expense)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .frame(minHeight: 44)
+                        .background(row.key == active ? accent.opacity(colorScheme == .light ? 0.1 : 0.18) : Color.clear)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(row.key == active ? .isSelected : [])
+                    if index < listed.count - 1 {
+                        Divider().padding(.leading, 16)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+    }
+
+    private func monthMetric(_ title: String, _ amount: Int64) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .frame(width: 28, alignment: .leading)
+            AmountText(
+                minor: amount,
+                symbol: model.preferences.currency.symbol,
+                hidden: model.amountsHidden,
+                font: .caption.weight(.semibold)
+            )
+        }
     }
 
     private func series(_ count: Int) -> [(key: String, month: Int, income: Int64, expense: Int64)] {
@@ -418,7 +549,7 @@ struct AssetsView: View {
             .padding(16)
         }
         .background(LedgerBackdrop())
-        .navigationTitle("资产")
+        .ledgerRootTitle("资产")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink(value: AssetRoute.editor(nil)) {

@@ -2,52 +2,26 @@ import SwiftUI
 
 struct LegalConsentView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var reading: LegalDocument?
+    @State private var path = NavigationPath()
 
     var body: some View {
-        ZStack {
-            LedgerBackdrop()
-            if let reading {
-                NavigationStack {
-                    LegalDocumentView(document: reading)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("返回") { self.reading = nil }
-                            }
-                        }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 16) {
-                    Spacer(minLength: 24)
+        NavigationStack(path: $path) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("开始之前")
                         .font(.largeTitle.weight(.bold))
                     Text("CogniBal 把账本保存在这台设备上。请先阅读下面三份文本，同意后才会建立账本。")
                         .font(.body)
                         .foregroundStyle(.secondary)
-                    GlassPanel {
-                        VStack(spacing: 0) {
-                            ForEach(LegalDocument.allCases) { document in
-                                Button {
-                                    reading = document
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(document.title)
-                                            Text(document.hint)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .frame(minHeight: 44)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    Spacer()
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                documentList
+                    .padding(.top, 24)
+
+                Spacer(minLength: 24)
+
+                VStack(spacing: 8) {
                     Button {
                         Task { await model.acceptLegal() }
                     } label: {
@@ -61,9 +35,73 @@ struct LegalConsentView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(.secondary)
                 }
-                .padding(24)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background { LedgerBackdrop() }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: LegalDocument.self) { document in
+                LegalDocumentView(document: document)
+                    .toolbar(.visible, for: .navigationBar)
             }
         }
+    }
+
+    private var documentList: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(LegalDocument.allCases.enumerated()), id: \.element) { index, document in
+                Button {
+                    path.append(document)
+                } label: {
+                    consentRow(document)
+                }
+                .buttonStyle(ConsentRowButtonStyle())
+                .accessibilityHint("查看全文")
+                if index < LegalDocument.allCases.count - 1 {
+                    Divider()
+                        .padding(.leading, 16)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.clear)
+                .ledgerGlass(cornerRadius: 24)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func consentRow(_ document: LegalDocument) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(document.title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Text(document.hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct ConsentRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? Color.primary.opacity(0.06) : Color.clear)
+            .contentShape(Rectangle())
     }
 }
 
@@ -149,26 +187,6 @@ enum LegalBlock {
         }
         flush()
         return blocks
-    }
-}
-
-struct StartupCover: View {
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 16) {
-                Image(systemName: "book.closed.fill")
-                    .font(.system(size: 48, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(24)
-                    .ledgerGlass(cornerRadius: 28)
-                Text("CogniBal")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                ProgressView()
-                    .tint(.white)
-            }
-        }
     }
 }
 

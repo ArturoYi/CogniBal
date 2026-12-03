@@ -54,6 +54,50 @@ final class LedgerFormatTests: XCTestCase {
         XCTAssertEqual(LedgerMoney.parseMajor("-0.50"), -50)
     }
 
+    func testAmountExpressionMatchesAndroid() {
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("12."), "12.")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("."), "0.")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("08"), "8")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("1.239"), "1.23")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("12+"), "12+")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("12.+"), "12+")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("12+."), "12+0.")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("12.5+3."), "12.5+3.")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("12.5+3.+"), "12.5+3+")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("12++08"), "12+8")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("+12"), "12")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("+"), "")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression("12＋3"), "12+3")
+
+        XCTAssertEqual(LedgerMoney.evaluateAmountExpression("1.10+2.20"), 330)
+        XCTAssertEqual(LedgerMoney.collapseAmountExpression("1.10+2.20"), "3.30")
+        XCTAssertEqual(LedgerMoney.amountExpressionTotal("0.10+0.20"), "0.30")
+        XCTAssertEqual(LedgerMoney.collapseAmountExpression("1.50+1.50"), "3")
+        XCTAssertEqual(LedgerMoney.collapseAmountExpression("12+"), "12")
+        XCTAssertEqual(LedgerMoney.collapseAmountExpression("12+8+5"), "25")
+        XCTAssertEqual(LedgerMoney.collapseAmountExpression("12."), "12.")
+        XCTAssertEqual(LedgerMoney.collapseAmountExpression("15"), "15")
+        XCTAssertNil(LedgerMoney.amountExpressionTotal("15"))
+        XCTAssertEqual(LedgerMoney.evaluateAmountExpression(""), 0)
+        XCTAssertEqual(LedgerMoney.collapseAmountExpression("0+0"), "0")
+        XCTAssertNil(LedgerMoney.evaluateAmountExpression("9999999999.99+0.01"))
+        XCTAssertNil(LedgerMoney.collapseAmountExpression("5000000000+5000000000"))
+        XCTAssertEqual(
+            LedgerMoney.sanitizeAmountExpression("5000000000+5000000000"),
+            "5000000000+5000000000"
+        )
+        let terms = Array(repeating: "1", count: 25).joined(separator: "+")
+        let kept = Array(repeating: "1", count: 20).joined(separator: "+")
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression(terms), kept)
+        XCTAssertEqual(LedgerMoney.sanitizeAmountExpression(terms + "+"), kept)
+        XCTAssertEqual(LedgerMoney.formatAmountExpression("12+8.5+"), "12 + 8.5 +")
+        XCTAssertEqual(LedgerMoney.formatAmountExpression("12+3"), "12 + 3")
+        XCTAssertEqual(LedgerMoney.formatAmountExpression("15"), "15")
+        XCTAssertEqual(LedgerMoney.minorToInput(0), "")
+        XCTAssertEqual(LedgerMoney.minorToInput(300), "3")
+        XCTAssertEqual(LedgerMoney.minorToInput(330), "3.30")
+    }
+
     func testColorKeysAndHex() {
         let teal = LedgerColor.resolve(storageKey: "teal")
         let hex = LedgerColor.resolve(storageKey: "#FF0CA678")

@@ -24,10 +24,12 @@ extension LedgerSnapshot {
 
 struct BillHomeView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
     var onAdd: () -> Void
 
     private var today: LedgerTimestamp { .now() }
     private var symbol: String { model.preferences.currency.symbol }
+    private var ink: AccentInk { model.preferences.accent.ink(for: colorScheme) }
 
     var body: some View {
         let snapshot = model.snapshot
@@ -36,36 +38,7 @@ struct BillHomeView: View {
         let month = monthFigures(snapshot, accountId: current?.id, today: today)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                accountStrip(snapshot)
-                GlassPanel {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("总资产")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Button {
-                                model.amountsHidden.toggle()
-                            } label: {
-                                Image(systemName: model.amountsHidden ? "eye.slash" : "eye")
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel(model.amountsHidden ? "显示金额" : "隐藏金额")
-                        }
-                        AmountText(
-                            minor: assets.net,
-                            symbol: symbol,
-                            hidden: model.amountsHidden,
-                            overflow: assets.netOverflow,
-                            font: .system(size: 40, weight: .bold, design: .rounded)
-                        )
-                        HStack(spacing: 16) {
-                            figure("本月收入", month.income, false)
-                            figure("本月支出", month.expense, false)
-                            figure("本月结余", month.balance, month.overflow)
-                        }
-                    }
-                }
+                heroCard(snapshot, assets: assets, month: month)
                 if model.preferences.budgetHomeVisible {
                     budgetCard(snapshot)
                 }
@@ -74,7 +47,7 @@ struct BillHomeView: View {
             .padding(16)
         }
         .background(LedgerBackdrop())
-        .navigationTitle("记账")
+        .ledgerRootTitle("记账")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button(action: onAdd) {
@@ -85,43 +58,102 @@ struct BillHomeView: View {
         }
     }
 
-    private func accountStrip(_ snapshot: LedgerSnapshot) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(snapshot.orderedAccounts) { account in
-                    Button {
-                        model.perform { try $0.setDisplayedAccount(account.id) }
-                    } label: {
-                        HStack(spacing: 8) {
-                            IconBadge(
-                                systemName: LedgerSymbol.accountSystemName(for: account.icon),
-                                color: Color(ledger: LedgerColor.resolve(storageKey: account.color)),
-                                size: 32
-                            )
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(account.name)
-                                    .font(.subheadline.weight(.semibold))
-                                Text(account.isEnable ? AccountPalette.title(for: account.type) : "已停用")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.horizontal, 8)
-                        .frame(minHeight: 44)
-                        .padding(.trailing, 8)
-                        .ledgerGlass(cornerRadius: 16, interactive: account.id == snapshot.currentAccountId)
+    private func heroCard(
+        _ snapshot: LedgerSnapshot,
+        assets: AssetSnapshot,
+        month: (income: Int64, expense: Int64, balance: Int64, overflow: Bool)
+    ) -> some View {
+        let current = snapshot.account(id: snapshot.currentAccountId)
+        return GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 8) {
+                    accountMenu(snapshot, current: current)
+                    addAccountButton
+                }
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("总资产")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        AmountText(
+                            minor: assets.net,
+                            symbol: symbol,
+                            hidden: model.amountsHidden,
+                            overflow: assets.netOverflow,
+                            font: .system(size: 40, weight: .bold, design: .rounded)
+                        )
                     }
-                    .buttonStyle(.plain)
-                    .opacity(account.id == snapshot.currentAccountId ? 1 : 0.72)
+                    Spacer(minLength: 8)
+                    Button {
+                        model.amountsHidden.toggle()
+                    } label: {
+                        Image(systemName: model.amountsHidden ? "eye.slash" : "eye")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel(model.amountsHidden ? "显示金额" : "隐藏金额")
                 }
-                NavigationLink(value: BillRoute.editor(nil)) {
-                    Image(systemName: "plus")
-                        .frame(width: 44, height: 44)
-                        .ledgerGlass(cornerRadius: 16, interactive: true)
+                HStack(spacing: 16) {
+                    figure("本月收入", month.income, false)
+                    figure("本月支出", month.expense, false)
+                    figure("本月结余", month.balance, month.overflow)
                 }
-                .accessibilityLabel("新建账户")
             }
         }
+    }
+
+    private func accountMenu(_ snapshot: LedgerSnapshot, current: LedgerAccount?) -> some View {
+        Menu {
+            ForEach(snapshot.orderedAccounts) { account in
+                Button {
+                    model.perform { try $0.setDisplayedAccount(account.id) }
+                } label: {
+                    if account.id == current?.id {
+                        Label(accountTitle(account), systemImage: "checkmark")
+                    } else {
+                        Text(accountTitle(account))
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                IconBadge(
+                    systemName: LedgerSymbol.accountSystemName(for: current?.icon ?? "other"),
+                    color: ink.primary,
+                    size: 32
+                )
+                Text(current.map(accountTitle) ?? "还没有账户")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                if !snapshot.orderedAccounts.isEmpty {
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .disabled(snapshot.orderedAccounts.isEmpty)
+        .accessibilityLabel("切换账户")
+        .accessibilityValue(current?.name ?? "还没有账户")
+    }
+
+    private var addAccountButton: some View {
+        NavigationLink(value: BillRoute.editor(nil)) {
+            Image(systemName: "plus")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(ink.primary)
+                .frame(width: 32, height: 32)
+                .background(ink.primary.opacity(colorScheme == .light ? 0.12 : 0.22), in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("新建账户")
+    }
+
+    private func accountTitle(_ account: LedgerAccount) -> String {
+        account.isEnable ? account.name : "\(account.name) · 已停用"
     }
 
     private func figure(_ title: String, _ amount: Int64, _ overflow: Bool) -> some View {
@@ -152,7 +184,7 @@ struct BillHomeView: View {
                     let spent = snapshot.spentByBudgetId[budget.id] ?? 0
                     let progress = LedgerMath.progress(spent: spent, limit: budget.limitAmount)
                     ProgressView(value: progress)
-                        .tint(model.preferences.accent.ink(for: .light).primary)
+                        .tint(ink.primary)
                     HStack {
                         AmountText(minor: spent, symbol: symbol, hidden: model.amountsHidden, font: .subheadline.weight(.semibold))
                         Spacer()
@@ -241,10 +273,16 @@ struct BillRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.body.weight(.medium))
-                Text(LedgerFormat.clock(bill.billTime) + remarkSuffix)
+                    .lineLimit(1)
+                Text(LedgerFormat.clock(bill.billTime))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if let remark = trimmedRemark {
+                    Text(remark)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer()
             AmountText(minor: signed, symbol: symbol, hidden: hidden, font: .body.weight(.semibold))
@@ -261,9 +299,9 @@ struct BillRow: View {
         }
     }
 
-    private var remarkSuffix: String {
+    private var trimmedRemark: String? {
         let remark = bill.remark?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return remark.isEmpty ? "" : " · \(remark)"
+        return remark.isEmpty ? nil : remark
     }
 }
 
@@ -503,7 +541,9 @@ struct AccountEditorView: View {
                 model.notice = LedgerReject.invalidAmount.hint
                 return
             }
-            model.perform { try $0.insertAccount(draft, openingBalance: balance) }
+            model.perform { store in
+                _ = try store.insertAccount(draft, openingBalance: balance)
+            }
         }
         if model.notice == nil { dismiss() }
     }

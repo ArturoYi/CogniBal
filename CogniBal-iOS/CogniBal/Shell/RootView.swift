@@ -8,6 +8,8 @@ struct RootView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var covered = false
+    @State private var showSplash = true
+    @State private var revealContent = false
 
     private var tier: WindowTier {
         if horizontalSizeClass == .regular { return .regular }
@@ -17,16 +19,21 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            switch model.phase {
-            case .booting, .preparing:
-                StartupCover()
-            case .consent:
-                LegalConsentView()
-            case .ready:
-                AppShell()
-            case .failed(let message):
-                LaunchFailureView(message: message) {
-                    Task { await model.prepareLedger() }
+            if revealContent || !showSplash {
+                destination
+            } else {
+                LaunchPaint.background.ignoresSafeArea()
+            }
+            if showSplash {
+                StartupCover(isReady: { [model] in
+                    switch model.phase {
+                    case .booting, .preparing: false
+                    default: true
+                    }
+                }) {
+                    revealContent = true
+                } onFinished: {
+                    showSplash = false
                 }
             }
             if covered {
@@ -52,6 +59,22 @@ struct RootView: View {
             Button("好", role: .cancel) { model.notice = nil }
         } message: {
             Text(model.notice ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var destination: some View {
+        switch model.phase {
+        case .booting, .preparing:
+            LaunchPaint.background.ignoresSafeArea()
+        case .consent:
+            LegalConsentView()
+        case .ready:
+            AppShell()
+        case .failed(let message):
+            LaunchFailureView(message: message) {
+                Task { await model.prepareLedger() }
+            }
         }
     }
 }
@@ -102,7 +125,6 @@ struct AppShell: View {
                 .tabItem { Label("设置", systemImage: "slider.horizontal.3") }
                 .tag(HomeTab.settings)
         }
-        .modifier(LedgerAddAccessory { entry = EntryRequest(type: .expense, billId: nil) })
     }
 
     private var regular: some View {
@@ -180,33 +202,10 @@ struct AppShell: View {
 
     private var settingsStack: some View {
         NavigationStack(path: $settingsPath) {
-            SettingsList(
-                onOpenStatistics: { tab = .statistics },
-                onOpenAssets: { tab = .assets }
-            )
+            SettingsList()
             .navigationDestination(for: SettingsRoute.self) { route in
                 SettingsPage(destination: route)
             }
-        }
-    }
-}
-
-private struct LedgerAddAccessory: ViewModifier {
-    var add: () -> Void
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.tabViewBottomAccessory {
-                Button(action: add) {
-                    Image(systemName: "plus")
-                        .font(.title3.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glassProminent)
-                .accessibilityLabel("记一笔")
-            }
-        } else {
-            content
         }
     }
 }

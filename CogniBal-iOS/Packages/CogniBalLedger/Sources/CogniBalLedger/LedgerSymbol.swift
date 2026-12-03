@@ -47,9 +47,6 @@ public enum LedgerSymbol {
         case "smartphone": "iphone"
         case "favorite": "heart.fill"
         case "fitness_center": "dumbbell"
-        case "volunteer_activism": "heart"
-        case "work": "briefcase"
-        case "redeem": "gift"
         default: "square.grid.2x2"
         }
     }
