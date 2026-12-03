@@ -411,6 +411,10 @@
     <string name="bill_entry_switch_type">Change type</string>
     <string name="bill_entry_key_decimal">Decimal point</string>
     <string name="bill_entry_key_delete">Delete</string>
+    <string name="bill_entry_key_plus">Add</string>
+    <string name="bill_entry_key_equals">Equals</string>
+    <string name="bill_entry_amount_sum">Total %1$s</string>
+    <string name="bill_entry_sum_overflow">The total is too large</string>
     <string name="bill_entry_hide_keypad">Hide keypad</string>
     <string name="bill_entry_new_category">New</string>
     <string name="bill_entry_category_name">Name</string>

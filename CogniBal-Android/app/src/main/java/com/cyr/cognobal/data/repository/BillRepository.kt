@@ -1,6 +1,7 @@
 package com.cyr.cognobal.data.repository
 
 import androidx.room.withTransaction
+import com.cyr.cognobal.data.backup.LedgerAutoBackup
 import com.cyr.cognobal.data.database.AppDatabase
 import com.cyr.cognobal.data.database.LedgerTime
 import com.cyr.cognobal.data.database.dao.AccountDao
@@ -23,6 +24,9 @@ import kotlinx.coroutines.flow.Flow
  * 转账不增加字段。两条腿的 [Bill.createTime] 相同，金额一负一正，分类都是 null。
  * 修改或删除任意一条时，按创建时间和相反金额找到另一条，一起处理。
  * 同一毫秒里如果已经有转账，创建时间会往后再推 1 毫秒，避免两笔转账配错对。
+ *
+ * 新账单提交之后，在另一条协程里把整本账加密覆盖到本机那一份备份。
+ * 记这一笔不等备份写完，失败也不往界面上抛。
  */
 @Singleton
 class BillRepository @Inject constructor(
@@ -30,6 +34,7 @@ class BillRepository @Inject constructor(
     private val billDao: BillDao,
     private val accountDao: AccountDao,
     private val categoryDao: CategoryDao,
+    private val autoBackup: LedgerAutoBackup,
 ) {
     fun observeBetween(
         startInclusive: LocalDateTime,
@@ -64,7 +69,7 @@ class BillRepository @Inject constructor(
     )
 
     suspend fun insert(draft: EntryDraft): Long = onIo {
-        database.withTransaction {
+        val savedId = database.withTransaction {
             val now = LedgerTime.now()
             val account = usableAccount(draft.accountId)
             val category = usableCategory(draft.categoryId, draft.type.toCategoryType())
@@ -83,6 +88,8 @@ class BillRepository @Inject constructor(
             applyDelta(account.id, bill.balanceDelta(), now)
             id
         }
+        autoBackup.schedule()
+        savedId
     }
 
     suspend fun update(id: Long, draft: EntryDraft) = onIo {
@@ -109,7 +116,7 @@ class BillRepository @Inject constructor(
     }
 
     suspend fun insertTransfer(draft: TransferDraft): TransferIds = onIo {
-        database.withTransaction {
+        val ids = database.withTransaction {
             LedgerText.requirePositiveAmount(draft.amount)
             if (draft.fromAccountId == draft.toAccountId) {
                 throw LedgerException(LedgerReject.SameTransferAccount)
@@ -141,6 +148,8 @@ class BillRepository @Inject constructor(
             applyDelta(to.id, draft.amount, now)
             TransferIds(outBillId = outId, inBillId = inId)
         }
+        autoBackup.schedule()
+        ids
     }
 
     /** [eitherBillId] 传两条腿里的任意一条。两条会一起改，创建时间保持不变，配对关系才还在。 */

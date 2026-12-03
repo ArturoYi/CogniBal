@@ -23,12 +23,13 @@ import com.cyr.cognobal.data.repository.LedgerLimits
 import com.cyr.cognobal.data.repository.TransferDraft
 import com.cyr.cognobal.di.LedgerEntryPoint
 import com.cyr.cognobal.screen.feature.bill.tool.minorToInput
-import com.cyr.cognobal.screen.feature.bill.tool.parseMajorAmount
 import com.cyr.cognobal.screen.feature.expense.model.AddBillIssue
 import com.cyr.cognobal.screen.feature.expense.model.NewCategoryColorHex
+import com.cyr.cognobal.screen.feature.expense.tool.collapseAmountExpression
+import com.cyr.cognobal.screen.feature.expense.tool.evaluateAmountExpression
 import com.cyr.cognobal.screen.feature.expense.tool.resolveAccountId
 import com.cyr.cognobal.screen.feature.expense.tool.resolveCounterpartyId
-import com.cyr.cognobal.screen.feature.expense.tool.sanitizeAmountInput
+import com.cyr.cognobal.screen.feature.expense.tool.sanitizeAmountExpression
 import dagger.hilt.android.EntryPointAccessors
 import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
@@ -59,7 +60,7 @@ import kotlinx.coroutines.launch
  * 转账写成 [TransferDraft]：金额为正，两个账户不同，仓库再拆成一负一正两条，分类为空。
  * 创建时间和更新时间由仓库填写。账单时间是交易发生时间，可以改。
  *
- * 分类表是空的时候补一套默认分类。旧库只补这一版新增的默认项，用户删掉的不会再填回来。
+ * 分类表是空的时候补一套默认分类。旧库按波次补上还没见过的默认项，用户删掉的不会再填回来。
  * 支出和收入记入首页当前选中的账户。转账才使用单独选的转出账户。
  */
 internal class AddExpenseViewModel(
@@ -219,7 +220,7 @@ internal class AddExpenseViewModel(
                 }
             }
             is AddExpenseUiEvent.AmountChanged -> edit {
-                it.copy(amountText = sanitizeAmountInput(event.value))
+                it.copy(amountText = sanitizeAmountExpression(event.value))
             }
             is AddExpenseUiEvent.CategorySelected -> edit { it.copy(categoryId = event.categoryId) }
             is AddExpenseUiEvent.AccountSelected -> edit { it.copy(accountId = event.accountId) }
@@ -305,10 +306,19 @@ internal class AddExpenseViewModel(
         }
         val snapshot = uiState.value
         if (!snapshot.ready) return
-        val amount = parseMajorAmount(snapshot.amountText)
-        if (amount == null || amount <= 0L) {
+        val expression = snapshot.amountText
+        val resolved = collapseAmountExpression(expression)
+        if (resolved == null) {
             form.update { it.copy(issue = AddBillIssue.InvalidAmount) }
             return
+        }
+        val amount = evaluateAmountExpression(resolved)
+        if (amount == null || amount <= 0L) {
+            form.update { it.copy(amountText = resolved, issue = AddBillIssue.InvalidAmount) }
+            return
+        }
+        if (resolved != expression) {
+            form.update { it.copy(amountText = resolved) }
         }
         val accountId = snapshot.accountId
         if (accountId == null) {

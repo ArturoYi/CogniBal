@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,12 +46,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -979,60 +980,194 @@ private fun OpenBillRow(
         else -> colors.textPrimary
     }
     val remark = bill.remark?.trim().orEmpty()
+    val amountText = maskIfHidden(
+        signedMoneyText(currencySymbol, bill.signedAmount),
+        hidden,
+        currencySymbol,
+    )
 
-    Row(
+    EndsAlignedBillRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .interactiveClick(onClick = onClick)
             .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BillMark(bill = bill)
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .wrapContentHeight(unbounded = true)
-                .padding(horizontal = 14.dp),
-        ) {
+        leading = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BillMark(bill = bill)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = BillRowTextGap),
+                ) {
+                    Text(
+                        text = title,
+                        color = colors.textPrimary,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = clockText(bill.time),
+                        color = colors.textTertiary,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    if (remark.isNotEmpty()) {
+                        Text(
+                            text = remark,
+                            color = colors.textTertiary,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+            }
+        },
+        amount = {
             Text(
-                text = title,
-                color = colors.textPrimary,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                text = amountText,
+                color = amountColor,
+                style = MaterialTheme.typography.titleMedium.merge(
+                    TextStyle(
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
                 ),
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = clockText(bill.time),
-                color = colors.textTertiary,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            if (remark.isNotEmpty()) {
-                Text(
-                    text = remark,
-                    color = colors.textTertiary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
+        },
+    )
+}
+
+private val BillMarkSize = 42.dp
+private val BillRowTextGap = 14.dp
+private const val AmountProbeMaxPx = 16_384
+
+private enum class BillRowSlot {
+    AmountProbe,
+    Amount,
+    Leading,
+}
+
+/**
+ * 最近交易一行的横向分配。
+ * 间距先扣掉，剩余宽度默认对半。金额文本超过一半时继续向左占用；
+ * 左侧先省略，直到只剩图标。金额仍然放不下时，再把金额压到剩余宽度并省略。
+ */
+internal data class BillRowSplit(
+    val leadingMax: Int,
+    val amountSlot: Int,
+)
+
+internal fun splitBillRowWidths(
+    total: Int,
+    amountTextWidth: Int,
+    gap: Int,
+    minLeading: Int,
+): BillRowSplit {
+    if (total <= 0) return BillRowSplit(leadingMax = 0, amountSlot = 0)
+    val safeGap = gap.coerceIn(0, total)
+    val usable = total - safeGap
+    if (usable == 0) return BillRowSplit(leadingMax = 0, amountSlot = 0)
+    val text = amountTextWidth.coerceAtLeast(0)
+    val amountFloor = (usable + 1) / 2
+    val besideIcon = usable - minLeading.coerceIn(0, usable)
+    val amountSlot = if (text <= besideIcon) {
+        text.coerceAtLeast(amountFloor).coerceAtMost(besideIcon.coerceAtLeast(text))
+    } else {
+        text.coerceAtMost(usable)
+    }
+    return BillRowSplit(
+        leadingMax = usable - amountSlot,
+        amountSlot = amountSlot,
+    )
+}
+
+@Composable
+private fun EndsAlignedBillRow(
+    modifier: Modifier,
+    leading: @Composable () -> Unit,
+    amount: @Composable () -> Unit,
+) {
+    SubcomposeLayout(modifier) { constraints ->
+        val probeMax = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth.coerceAtMost(AmountProbeMaxPx)
+        } else {
+            AmountProbeMaxPx
         }
-        Text(
-            text = maskIfHidden(signedMoneyText(currencySymbol, bill.signedAmount), hidden, currencySymbol),
-            color = amountColor,
-            style = MaterialTheme.typography.titleMedium.merge(
-                TextStyle(
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
-            ),
-            maxLines = 1,
+        val amountProbe = subcompose(BillRowSlot.AmountProbe, amount).first().measure(
+            constraints.copy(minWidth = 0, minHeight = 0, maxWidth = probeMax),
         )
+        val total = if (constraints.hasBoundedWidth) constraints.maxWidth else amountProbe.width
+        val split = splitBillRowWidths(
+            total = total,
+            amountTextWidth = amountProbe.width,
+            gap = BillRowTextGap.roundToPx(),
+            minLeading = (BillMarkSize + BillRowTextGap).roundToPx(),
+        )
+        val amountPlaceable = if (amountProbe.width <= split.amountSlot) {
+            amountProbe
+        } else {
+            subcompose(BillRowSlot.Amount, amount).first().measure(
+                constraints.copy(
+                    minWidth = 0,
+                    minHeight = 0,
+                    maxWidth = split.amountSlot.coerceAtLeast(0),
+                ),
+            )
+        }
+        val leadingWidth = split.leadingMax.toDp()
+        val leadingPlaceable = subcompose(BillRowSlot.Leading) {
+            Box(
+                modifier = Modifier
+                    .width(leadingWidth)
+                    .clipToBounds(),
+            ) {
+                leading()
+            }
+        }.first().measure(
+            constraints.copy(
+                minWidth = 0,
+                minHeight = 0,
+                maxWidth = split.leadingMax.coerceAtLeast(0),
+            ),
+        )
+        val rawHeight = maxOf(
+            leadingPlaceable.height,
+            amountPlaceable.height,
+            constraints.minHeight,
+        )
+        val height = if (constraints.hasBoundedHeight) {
+            rawHeight.coerceAtMost(constraints.maxHeight)
+        } else {
+            rawHeight
+        }
+        layout(total, height) {
+            val leadingY = ((height - leadingPlaceable.height) / 2).coerceAtLeast(0)
+            val amountY = ((height - amountPlaceable.height) / 2).coerceAtLeast(0)
+            leadingPlaceable.placeRelative(0, leadingY)
+            amountPlaceable.placeRelative(
+                (total - amountPlaceable.width).coerceAtLeast(0),
+                amountY,
+            )
+        }
     }
 }
 
@@ -1059,7 +1194,7 @@ private fun BillMark(bill: BillRowUi) {
     val tone = softBadgeTone(bill.categoryColorKey.orEmpty())
     Box(
         modifier = Modifier
-            .size(42.dp)
+            .size(BillMarkSize)
             .clip(RoundedCornerShape(13.dp))
             .background(tone.container),
         contentAlignment = Alignment.Center,

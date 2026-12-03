@@ -23,9 +23,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,7 +76,7 @@ import java.util.Locale
 @Composable
 internal fun StatisticsRoute(
     onBack: () -> Unit,
-    onOpenBill: (Long) -> Unit,
+    onOpenCategory: (StatisticsKind, Long) -> Unit,
     showBack: Boolean = false,
     onOpenReports: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
@@ -91,7 +89,7 @@ internal fun StatisticsRoute(
         onEvent = viewModel::onEvent,
         onBack = onBack,
         showBack = showBack,
-        onOpenBill = onOpenBill,
+        onOpenCategory = onOpenCategory,
         onOpenReports = onOpenReports,
         onOpenCalendar = onOpenCalendar,
         modifier = modifier,
@@ -104,40 +102,12 @@ internal fun StatisticsScreen(
     onEvent: (StatisticsUiEvent) -> Unit,
     onBack: () -> Unit,
     showBack: Boolean = false,
-    onOpenBill: (Long) -> Unit = {},
+    onOpenCategory: (StatisticsKind, Long) -> Unit = { _, _ -> },
     onOpenReports: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var pickingMonth by rememberSaveable { mutableStateOf(false) }
-    var openCategoryId by rememberSaveable { mutableLongStateOf(NoSelection) }
-    var openKindName by rememberSaveable { mutableStateOf("") }
-    var openBillId by rememberSaveable { mutableLongStateOf(NoSelection) }
-    val openKind = openKindName.toStatisticsKindOrNull()
-    val openShare = if (openKind == null || openCategoryId == NoSelection) {
-        null
-    } else {
-        uiState.sections
-            .firstOrNull { section -> section.kind == openKind }
-            ?.categories
-            ?.firstOrNull { share -> share.id == openCategoryId }
-    }
-    val openBills = if (openShare == null || openKind == null) {
-        emptyList()
-    } else {
-        uiState.bills.filter { bill -> bill.categoryId == openShare.id && bill.kind == openKind }
-    }
-    val openBill = openBills.firstOrNull { bill -> bill.id == openBillId }
-    LaunchedEffect(uiState.loading, openCategoryId, openShare, openBillId, openBill) {
-        if (uiState.loading || openCategoryId == NoSelection) return@LaunchedEffect
-        if (openShare == null) {
-            openCategoryId = NoSelection
-            openKindName = ""
-            openBillId = NoSelection
-        } else if (openBillId != NoSelection && openBill == null) {
-            openBillId = NoSelection
-        }
-    }
 
     SettingsSubpage(
         title = stringResource(R.string.shortcut_statistics),
@@ -161,11 +131,7 @@ internal fun StatisticsScreen(
             uiState = uiState,
             onEvent = onEvent,
             onPickMonth = { pickingMonth = true },
-            onOpenCategory = { kind, id ->
-                openKindName = kind.name
-                openCategoryId = id
-                openBillId = NoSelection
-            },
+            onOpenCategory = onOpenCategory,
         )
     }
 
@@ -177,22 +143,6 @@ internal fun StatisticsScreen(
                 onEvent(StatisticsUiEvent.SelectMonth(month))
             },
             onDismiss = { pickingMonth = false },
-        )
-    }
-
-    if (openShare != null && openKind != null) {
-        StatisticsBillSheet(
-            share = openShare,
-            bills = openBills,
-            currencySymbol = uiState.currencySymbol,
-            billId = openBill?.id,
-            onOpenBill = onOpenBill,
-            onBackToList = { openBillId = NoSelection },
-            onDismiss = {
-                openCategoryId = NoSelection
-                openKindName = ""
-                openBillId = NoSelection
-            },
         )
     }
 }
@@ -486,10 +436,8 @@ private fun Int.toStatisticsKind(): StatisticsKind = when (this) {
     else -> StatisticsKind.All
 }
 
-private fun String.toStatisticsKindOrNull(): StatisticsKind? =
+internal fun String.toStatisticsKindOrNull(): StatisticsKind? =
     StatisticsKind.entries.firstOrNull { kind -> kind.name == this }
-
-private const val NoSelection = -1L
 
 @Composable
 internal fun CategoryShareUi.resolvedName(): String {

@@ -374,6 +374,10 @@
     <string name="bill_entry_switch_type">切换类型</string>
     <string name="bill_entry_key_decimal">小数点</string>
     <string name="bill_entry_key_delete">删除</string>
+    <string name="bill_entry_key_plus">加</string>
+    <string name="bill_entry_key_equals">等于</string>
+    <string name="bill_entry_amount_sum">合计 %1$s</string>
+    <string name="bill_entry_sum_overflow">合计超出可记录范围</string>
     <string name="bill_entry_hide_keypad">收起键盘</string>
     <string name="bill_entry_new_category">新建</string>
     <string name="bill_entry_category_name">名称</string>

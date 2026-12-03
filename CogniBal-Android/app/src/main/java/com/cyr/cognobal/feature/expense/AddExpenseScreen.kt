@@ -116,6 +116,9 @@ import com.cyr.cognobal.screen.feature.expense.state.AddExpenseUiEvent
 import com.cyr.cognobal.screen.feature.expense.state.AddExpenseUiState
 import com.cyr.cognobal.screen.feature.expense.state.CategoryChoice
 import com.cyr.cognobal.screen.feature.expense.state.CategoryCreateResult
+import com.cyr.cognobal.screen.feature.expense.tool.amountExpressionTotal
+import com.cyr.cognobal.screen.feature.expense.tool.collapseAmountExpression
+import com.cyr.cognobal.screen.feature.expense.tool.formatAmountExpression
 import com.cyr.cognobal.ui.background.PageBackgroundHost
 import com.cyr.cognobal.ui.background.PageBackgroundStyle
 import com.cyr.cognobal.ui.background.RequestPageBackground
@@ -137,7 +140,7 @@ import java.util.Locale
  * 2. 金额舞台：大号等宽金额 + 选中分类与入账账户胶囊（点按可切换账户）
  * 3. 中部：分类矩阵（进入时不预选）或双账户转账卡
  * 4. 底部：备注 + 日期时间。支出/收入在选中分类后才展开数字键盘，转账直接展开。
- *    键盘右侧上为退格，右下为贯通的「完成」
+ *    键盘可以连续相加：加号追加一项，等号收成合计，完成时也会先算出合计再保存。
  */
 @Composable
 internal fun AddExpenseRoute(
@@ -248,24 +251,33 @@ internal fun AddExpenseScreen(
                 if (remarkFocused || event.type != KeyEventType.KeyDown || uiState.saving) {
                     return@onPreviewKeyEvent false
                 }
-                when (event.key) {
-                    Key.Backspace, Key.Delete -> {
+                val ch = event.utf16CodePoint.toChar()
+                when {
+                    event.key == Key.Backspace || event.key == Key.Delete -> {
                         onEvent(AddExpenseUiEvent.AmountChanged(uiState.amountText.dropLast(1)))
                         true
                     }
-                    Key.Enter, Key.NumPadEnter -> {
+                    event.key == Key.Enter || event.key == Key.NumPadEnter -> {
                         onEvent(AddExpenseUiEvent.Save)
                         true
                     }
-                    else -> {
-                        val ch = event.utf16CodePoint.toChar()
-                        if (ch.isDigit() || ch == '.') {
-                            onEvent(AddExpenseUiEvent.AmountChanged(uiState.amountText + ch))
-                            true
-                        } else {
-                            false
-                        }
+                    ch.isDigit() || ch == '.' || ch == '+' || ch == '＋' -> {
+                        onEvent(AddExpenseUiEvent.AmountChanged(uiState.amountText + ch))
+                        true
                     }
+                    ch == '=' || ch == '＝' ||
+                        event.key == Key.Equals || event.key == Key.NumPadEquals -> {
+                        val resolved = collapseAmountExpression(uiState.amountText)
+                        if (resolved != null && resolved != uiState.amountText) {
+                            onEvent(AddExpenseUiEvent.AmountChanged(resolved))
+                        }
+                        true
+                    }
+                    event.key == Key.Plus || event.key == Key.NumPadAdd -> {
+                        onEvent(AddExpenseUiEvent.AmountChanged(uiState.amountText + "+"))
+                        true
+                    }
+                    else -> false
                 }
             },
     ) {
@@ -686,8 +698,14 @@ private fun HeroAmountDisplay(
 ) {
     val colors = MaterialTheme.appColors
     val amountLabel = stringResource(R.string.bill_entry_amount)
-    val displayAmount = amountText.ifEmpty { stringResource(R.string.bill_entry_amount_hint) }
+    val displayAmount = if (amountText.isEmpty()) {
+        stringResource(R.string.bill_entry_amount_hint)
+    } else {
+        formatAmountExpression(amountText)
+    }
     val hasAmount = amountText.isNotEmpty()
+    val showTotal = amountText.contains('+') && issue == null
+    val total = if (showTotal) amountExpressionTotal(amountText) else null
 
     Column(
         modifier = Modifier
@@ -740,6 +758,23 @@ private fun HeroAmountDisplay(
                     stepSize = 1.sp,
                 ),
                 modifier = Modifier.alignByBaseline(),
+            )
+        }
+
+        if (showTotal) {
+            Text(
+                text = if (total == null) {
+                    stringResource(R.string.bill_entry_sum_overflow)
+                } else {
+                    stringResource(R.string.bill_entry_amount_sum, symbol + total)
+                },
+                color = if (total == null) colors.expense else colors.textSecondary,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -1245,12 +1280,18 @@ private fun NumericKeypad(
     onDone: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
+    val plusLabel = stringResource(R.string.bill_entry_key_plus)
+    val equalsLabel = stringResource(R.string.bill_entry_key_equals)
     val rows = listOf(
         listOf("1", "2", "3"),
         listOf("4", "5", "6"),
         listOf("7", "8", "9"),
     )
-    val doneHeight = keyHeight * 3 + KeypadGap * 2
+    val doneHeight = keyHeight * 2 + KeypadGap
+    fun tap(next: String) {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onKey(next)
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(KeypadGap),
@@ -1270,10 +1311,7 @@ private fun NumericKeypad(
                             contentDesc = digit,
                             enabled = enabled,
                             height = keyHeight,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onKey(amountText + digit)
-                            },
+                            onClick = { tap(amountText + digit) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -1288,10 +1326,7 @@ private fun NumericKeypad(
                     contentDesc = stringResource(R.string.bill_entry_key_decimal),
                     enabled = enabled,
                     height = keyHeight,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onKey(if (amountText.isEmpty()) "0." else "$amountText.")
-                    },
+                    onClick = { tap("$amountText.") },
                     modifier = Modifier.weight(1f),
                 )
                 KeypadDigitButton(
@@ -1299,11 +1334,23 @@ private fun NumericKeypad(
                     contentDesc = "0",
                     enabled = enabled,
                     height = keyHeight,
+                    onClick = { tap(amountText + "0") },
+                    modifier = Modifier.weight(1f),
+                )
+                KeypadDigitButton(
+                    label = "=",
+                    contentDesc = equalsLabel,
+                    enabled = enabled,
+                    height = keyHeight,
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onKey(amountText + "0")
+                        val resolved = collapseAmountExpression(amountText)
+                        if (resolved != null && resolved != amountText) {
+                            tap(resolved)
+                        } else {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                     },
-                    modifier = Modifier.weight(2f),
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -1314,14 +1361,19 @@ private fun NumericKeypad(
             KeypadBackspaceButton(
                 enabled = enabled,
                 height = keyHeight,
-                onTap = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onKey(amountText.dropLast(1))
-                },
+                onTap = { tap(amountText.dropLast(1)) },
                 onLongPress = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onKey("")
                 },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            KeypadDigitButton(
+                label = "+",
+                contentDesc = plusLabel,
+                enabled = enabled,
+                height = keyHeight,
+                onClick = { tap("$amountText+") },
                 modifier = Modifier.fillMaxWidth(),
             )
             KeypadDoneButton(

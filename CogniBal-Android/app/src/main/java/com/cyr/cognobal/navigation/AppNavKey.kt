@@ -60,6 +60,13 @@ internal data object MoreSettings : NavKey
 @Serializable
 internal data object Statistics : NavKey
 
+/** 统计里点开一个分类后的账单列表。支出构成和收入构成共用。 */
+@Serializable
+internal data class StatisticsCategory(
+    val kindName: String,
+    val categoryId: Long,
+) : NavKey
+
 /** 日历总览。 */
 @Serializable
 internal data object Overview : NavKey

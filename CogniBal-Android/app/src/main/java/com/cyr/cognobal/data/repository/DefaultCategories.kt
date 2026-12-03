@@ -8,6 +8,7 @@ import com.cyr.cognobal.data.database.model.CategoryType
  * 色值取 Open Color，和账户色同一套。已经入库的分类保持原色，除非是旧版「理财」改名为「金融」。
  *
  * [sort] 按这里的顺序从 0 递增。用户后来新建的分类用更小的 sort，排在这些默认项前面。
+ * 后来补上的默认项放在「其他」前面，已经在用的分类彼此的先后不动。
  */
 internal object DefaultCategories {
     val expense: List<Category> = typed(
@@ -28,6 +29,14 @@ internal object DefaultCategories {
             Spec("金融", "account_balance", "#FF7950F2"),
             Spec("孩子", "child_care", "#FF74C0FC"),
             Spec("长辈", "elderly", "#FF862E9C"),
+            Spec("送礼", "card_giftcard", "#FFD6336C"),
+            Spec("还贷", "receipt_long", "#FFE8590C"),
+            Spec("日用", "shopping_cart", "#FF12B886"),
+            Spec("服饰", "checkroom", "#FF9775FA"),
+            Spec("旅行", "flight", "#FF1C7ED6"),
+            Spec("运动", "fitness_center", "#FF37B24D"),
+            Spec("数码", "smartphone", "#FF364FC7"),
+            Spec("美容", "spa", "#FFF06595"),
             Spec("其他", "more_horiz", "#FF868E96"),
         ),
     )
@@ -43,6 +52,12 @@ internal object DefaultCategories {
             Spec("红包", "redeem", "#FFE64980"),
             Spec("孩子", "child_care", "#FF74C0FC"),
             Spec("长辈", "elderly", "#FF862E9C"),
+            Spec("借款", "account_balance_wallet", "#FFF59F00"),
+            Spec("还款", "credit_card", "#FFE8590C"),
+            Spec("礼金", "card_giftcard", "#FFD6336C"),
+            Spec("退款", "receipt_long", "#FF0C8599"),
+            Spec("租金", "apartment", "#FF1971C2"),
+            Spec("投资", "trending_up", "#FFAE3EC9"),
             Spec("其他", "more_horiz", "#FF868E96"),
         ),
     )
@@ -53,9 +68,9 @@ internal object DefaultCategories {
     const val legacyIncomeFinance: String = "理财"
 
     /**
-     * 上一版才加进默认表的名字，用来判断旧库有没有见过那一套。
-     * 一个都还没有时，缺的可以补上。已经有其中任意一个，就不再补，避免把用户删掉的默认项填回来。
-     * 孩子和长辈不在这里，见 [family]。
+     * 更早一版加进默认表的名字，用来判断很旧的库有没有见过那一套。
+     * 一个都还没有时，缺的可以整表补上。已经有其中任意一个，就不再按这一组补，避免把用户删掉的默认项填回来。
+     * 孩子和长辈不在这里，见 [family]。送礼、借款这些见 [dealings]。
      */
     val introduced: List<Category> = listOf(
         expense.first { it.name == "社交" },
@@ -75,8 +90,8 @@ internal object DefaultCategories {
     }
 
     /**
-     * 这一版补上的家人分类。支出和收入各有孩子、长辈，图标和颜色两边相同。
-     * 不放进 [introduced]：那一组是上一版的标记，混进去会让旧库漏补更早的默认项。
+     * 家人分类。支出和收入各有孩子、长辈，图标和颜色两边相同。
+     * 不放进 [introduced]，否则很旧的库会漏补更早的默认项。
      */
     val family: List<Category> = listOf(
         expense.first { it.name == "孩子" },
@@ -90,16 +105,44 @@ internal object DefaultCategories {
     }
 
     /**
+     * 这一版补上的往来和日常分类，排在「其他」前面。
+     * 支出侧已有「借款」，这里给收入补上借入；还贷记支出，别人还回来记收入「还款」。
+     * 不放进 [introduced] 或 [family]，否则见过家人分类的旧库补不上这些。
+     */
+    val dealings: List<Category> = listOf(
+        expense.first { it.name == "送礼" },
+        expense.first { it.name == "还贷" },
+        expense.first { it.name == "日用" },
+        expense.first { it.name == "服饰" },
+        expense.first { it.name == "旅行" },
+        expense.first { it.name == "运动" },
+        expense.first { it.name == "数码" },
+        expense.first { it.name == "美容" },
+        income.first { it.name == "借款" },
+        income.first { it.name == "还款" },
+        income.first { it.name == "礼金" },
+        income.first { it.name == "退款" },
+        income.first { it.name == "租金" },
+        income.first { it.name == "投资" },
+    )
+
+    fun isDealing(category: Category): Boolean {
+        return dealings.any { it.type == category.type && it.name == category.name }
+    }
+
+    /**
      * 旧库还缺的默认分类。空表由调用方整套写入，这里返回空。
-     * 上一版新增项一个都没有时，补上所有缺的，其中已经包含 [family]。
-     * 已经见过上一版、但家人分类一个都没有时，只补这一对。
-     * 家人分类里已经有任意一个，就不再补，避免把用户删掉的填回来。
+     * 更早那一组一个都没有时，补上所有缺的，其中已经包含 [family] 和 [dealings]。
+     * 已经见过那一组、但家人分类一个都没有时，补家人，并带上往来项。
+     * 家人已经有了、往来项一个都没有时，只补往来。
+     * 某一组里已经有任意一个，就不再补这一组，避免把用户删掉的填回来。
      */
     fun missingFrom(existing: List<Category>): List<Category> {
         if (existing.isEmpty()) return emptyList()
         val templates = when {
             existing.none(::isIntroduced) -> all
-            existing.none(::isFamily) -> family
+            existing.none(::isFamily) -> family + dealings
+            existing.none(::isDealing) -> dealings
             else -> return emptyList()
         }
         return templates.filter { template ->

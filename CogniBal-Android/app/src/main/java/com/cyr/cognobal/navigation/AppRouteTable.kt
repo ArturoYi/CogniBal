@@ -29,6 +29,7 @@ import com.cyr.cognobal.screen.feature.settings.more.MoreSettingsRoute
 import com.cyr.cognobal.screen.feature.settings.overview.OverviewRoute
 import com.cyr.cognobal.screen.feature.settings.reports.ReportsRoute
 import com.cyr.cognobal.screen.feature.settings.security.SecuritySettingsRoute
+import com.cyr.cognobal.screen.feature.settings.statistics.StatisticsCategoryRoute
 import com.cyr.cognobal.screen.feature.settings.statistics.StatisticsRoute
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -87,9 +88,20 @@ internal fun EntryProviderScope<NavKey>.appRoutes(navigator: AppNavigator) {
         StatisticsRoute(
             showBack = navigator.statisticsStack.size > 1,
             onBack = dropUnlessResumed(block = navigator::back),
-            onOpenBill = { billId -> navigator.navigate(BillDetail(billId)) },
+            onOpenCategory = { kind, id ->
+                navigator.navigate(StatisticsCategory(kind.name, id))
+            },
             onOpenReports = { navigator.navigate(Reports) },
             onOpenCalendar = { navigator.navigate(Overview) },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+    entry<StatisticsCategory> { key ->
+        StatisticsCategoryRoute(
+            kindName = key.kindName,
+            categoryId = key.categoryId,
+            onBack = dropUnlessResumed(block = navigator::back),
+            onOpenBill = whenResumed { billId -> navigator.navigate(BillDetail(billId)) },
             modifier = Modifier.fillMaxSize(),
         )
     }

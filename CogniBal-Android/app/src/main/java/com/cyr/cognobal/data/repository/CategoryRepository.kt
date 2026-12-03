@@ -96,7 +96,7 @@ class CategoryRepository @Inject constructor(
      * 准备默认收支分类。
      *
      * 表是空的就写入整套。已经有数据时，先把旧的收入「理财」改名为「金融」，
-     * 再按 [DefaultCategories.missingFrom] 补上还没见过的默认项。
+     * 再按 [DefaultCategories.missingFrom] 补上还没见过的默认项，包括后来加上的往来分类。
      * 用户删掉的默认项不会再填回来。
      * 自建分类留在同类型默认项前面，默认项之间按 [DefaultCategories] 的顺序排。
      */
